@@ -1,13 +1,14 @@
 
 <?php
 
-require_once "..\conexao.php";
+require_once __DIR__ . "/../conexao.php";
 
 $mensagem = "";
 $tipoMensagem = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
+    // Recebe e padroniza a placa
     $placa = strtoupper(trim($_POST["placa"] ?? ""));
     $placa = str_replace([" ", "-"], "", $placa);
 
@@ -20,8 +21,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         try {
 
-// Verifica se o veículo está cadastrado
-            
+            // 1. Verifica se o veículo está cadastrado
             $sql = "SELECT id
                     FROM veiculos
                     WHERE REPLACE(REPLACE(UPPER(placa), ' ', ''), '-', '') = ?";
@@ -32,6 +32,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             $resultado = $consulta->get_result();
             $veiculo = $resultado->fetch_assoc();
+            $consulta->close();
 
             if (!$veiculo) {
 
@@ -40,7 +41,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             } else {
 
-                // Verifica se já existe movimentação aberta
+                // 2. Verifica se já existe uma movimentação aberta
                 $sql = "SELECT id
                         FROM movimentacoes
                         WHERE veiculo_id = ?
@@ -53,6 +54,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 $resultado = $consulta->get_result();
                 $movimentacao = $resultado->fetch_assoc();
+                $consulta->close();
 
                 if ($movimentacao) {
 
@@ -61,6 +63,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 } else {
 
+                    // 3. Registra a entrada do veículo
                     $status = "ESTACIONADO";
 
                     $sql = "INSERT INTO movimentacoes
@@ -75,6 +78,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     );
 
                     $consulta->execute();
+                    $consulta->close();
 
                     $mensagem = "Entrada do veículo registrada com sucesso!";
                     $tipoMensagem = "sucesso";
@@ -86,7 +90,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $mensagem = "Ocorreu um erro ao registrar a entrada. Verifique a conexão e a estrutura do banco de dados.";
             $tipoMensagem = "erro";
 
-            // Registra o erro no log do PHP para facilitar a investigação
+            // Registra o erro no log do PHP
             error_log($e->getMessage());
         }
     }
@@ -94,100 +98,36 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 ?>
 
-<!DOCTYPE html>
-<html lang="pt-BR">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Registro de Entrada - ParkControl</title>
-
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background-color: #f2f4f8;
-            margin: 0;
-            padding: 0;
-        }
-
-        .container {
-            width: 90%;
-            max-width: 450px;
-            margin: 70px auto;
-            padding: 30px;
-            background-color: white;
-            border-radius: 10px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-        }
-
-        h1 {
-            text-align: center;
-            color: #263238;
-        }
-
-        label {
-            display: block;
-            margin-top: 25px;
-            margin-bottom: 8px;
-            font-weight: bold;
-        }
-
-        input {
-            width: 100%;
-            padding: 12px;
-            box-sizing: border-box;
-            border: 1px solid #ccc;
-            border-radius: 5px;
-            font-size: 16px;
-            text-transform: uppercase;
-        }
-
-        button {
-            width: 100%;
-            margin-top: 20px;
-            padding: 13px;
-            border: none;
-            border-radius: 5px;
-            background-color: #1976d2;
-            color: white;
-            font-size: 16px;
-            cursor: pointer;
-        }
-
-        button:hover {
-            background-color: #125ca1;
-        }
-
-        .mensagem {
-            margin-top: 20px;
-            padding: 12px;
-            border-radius: 5px;
-            text-align: center;
-        }
-
-        .sucesso {
-            background-color: #d4edda;
-            color: #155724;
-        }
-
-        .erro {
-            background-color: #f8d7da;
-            color: #721c24;
-        }
-    </style>
-
-</head>
-
-<body>
-
-    <div class="container">
-
+<div class="page-heading">
+    <div>
+        <span class="eyebrow">CONTROLE DE ESTACIONAMENTO</span>
         <h1>Registro de Entrada</h1>
+        <p>Registre a entrada de veículos no estacionamento.</p>
+    </div>
+</div>
 
-        <form method="POST" action="">
+<?php if (!empty($mensagem)): ?>
 
-            <label for="placa">Placa do veículo:</label>
+    <div class="<?= $tipoMensagem === 'sucesso' ? 'alert-success' : 'alert-error' ?>">
+        <?= htmlspecialchars($mensagem, ENT_QUOTES, "UTF-8") ?>
+    </div>
+
+<?php endif; ?>
+
+
+<section class="panel entrada-panel">
+
+    <div class="panel-header">
+        <div>
+            <h2>Entrada de veículo</h2>
+            <p>Informe a placa para iniciar uma nova movimentação.</p>
+        </div>
+    </div>
+
+    <form method="POST" action="index.php?page=entrada" class="entrada-form">
+
+        <div class="input-group">
+            <label for="placa">Placa do veículo</label>
 
             <input
                 type="text"
@@ -197,24 +137,24 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 maxlength="10"
                 required
                 autofocus
+                autocomplete="off"
+                value="<?= htmlspecialchars($_POST['placa'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
             >
+        </div>
 
-            <button type="submit">
+        <div class="entrada-acoes">
+
+            <button type="submit" class="btn-primary">
                 Registrar entrada
             </button>
 
-        </form>
+            <button type="reset" class="btn-secondary">
+                Limpar
+            </button>
 
-        <?php if (!empty($mensagem)): ?>
+        </div>
 
-            <div class="mensagem <?php echo $tipoMensagem; ?>">
-                <?php echo htmlspecialchars($mensagem, ENT_QUOTES, "UTF-8"); ?>
-            </div>
+    </form>
 
-        <?php endif; ?>
+</section>
 
-    </div>
-
-</body>
-
-</html>

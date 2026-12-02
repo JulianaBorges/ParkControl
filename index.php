@@ -1,14 +1,27 @@
 <?php
+ob_start();
+
 $page = $_GET['page'] ?? 'estacionados';
-$allowedPages = ['estacionados', 'historico'];
+$allowedPages = [
+    'estacionados',
+    'historico',
+    'entrada',
+    'saida',
+    'cadastro'
+];
+
 if (!in_array($page, $allowedPages, true)) {
     $page = 'estacionados';
 }
 
 $pageTitles = [
     'estacionados' => 'Veículos estacionados',
-    'historico' => 'Histórico de movimentações'
+    'historico'    => 'Histórico de movimentações',
+    'entrada'      => 'Entrada de veículos',
+    'saida'        => 'Saída de veículos',
+    'cadastro'     => 'Cadastro de veículos'
 ];
+
 $pageTitle = $pageTitles[$page];
 ?>
 <!DOCTYPE html>
@@ -36,17 +49,22 @@ $pageTitle = $pageTitles[$page];
                 <span class="nav-icon">▦</span>
                 <span>Veículos estacionados</span>
             </a>
+            
+            <a class="nav-link <?= $page === 'entrada' ? 'active' : '' ?>"href="index.php?page=entrada">
+                <span class="nav-icon">◷</span>
+                <span>Entrada</span>
+            </a>
+            <a class="nav-link <?= $page === 'cadastro' ? 'active' : '' ?> "href="index.php?page=cadastro">
+                <span class="nav-icon">◷</span>
+                <span>Cadastrar</span>
+            </a>
+            <a class="nav-link <?= $page === 'saida' ? 'active' : '' ?> "href="index.php?page=saida">
+                <span class="nav-icon">◷</span>
+                <span>Saida</span>
+            </a>             
             <a class="nav-link <?= $page === 'historico' ? 'active' : '' ?>"href="index.php?page=historico">
                 <span class="nav-icon">◷</span>
                 <span>Histórico</span>
-            </a>
-            <a class="nav-link <?= $page === 'saida' ? 'active' : '' ?>"href="pages/saida.php">
-                <span class="nav-icon">◷</span>
-                <span>Saida</span>
-            </a>
-             <a class="nav-link <?= $page === 'cadastro' ? 'active' : '' ?>"href="pages/cadastro.php">
-                <span class="nav-icon">◷</span>
-                <span>Cadastrar</span>
             </a>
         </nav>
 
@@ -71,11 +89,26 @@ $pageTitle = $pageTitles[$page];
         </header>
 
         <section class="page-content">
-        <?php if ($page === 'historico'): ?>
-            <?php require __DIR__. '/dados/historico.php'; ?>
-        <?php else: ?>
-            <?php require __DIR__ .'/dados/estacionados.php'; ?>
-        <?php endif; ?>
+        <?php
+
+        switch ($page) {
+            case 'historico':
+                require __DIR__ . '/dados/historico.php';
+                break;
+            case 'entrada':
+                require __DIR__ . '/pages/entrada.php';
+                break;
+            case 'saida':
+                require __DIR__ . '/pages/saida.php';
+                break;
+            case 'cadastro':
+                require __DIR__ . '/pages/cadastro.php';
+                break;
+            default:
+                require __DIR__ . '/dados/estacionados.php';
+                break;
+        }
+        ?>
         </section>
 
         <footer class="footer">

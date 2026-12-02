@@ -1,86 +1,57 @@
 
 <?php
 
-// Conectar ao banco de dados
-require_once "../conexao.php";
+require_once __DIR__ . "/../conexao.php";
 
-// Verificar se o formulário foi enviado
-if ($_SERVER["REQUEST_METHOD"] != "POST") {
-    die("Acesso inválido.");
+// Verifica se o formulário foi enviado
+if ($_SERVER["REQUEST_METHOD"] !== "POST") {
+    header("Location: ../index.php?page=resultado");
+    exit;
 }
 
-// Receber o ID da movimentação
+// Recebe e valida o ID da movimentação
 $id = filter_input(INPUT_POST, "id", FILTER_VALIDATE_INT);
 
-// Verificar se o ID é válido
-if (!$id) {
-    die("Movimentação inválida.");
+if (!$id || $id <= 0) {
+    header("Location: ../index.php?page=resultado&resultado=id_invalido");
+    exit;
 }
 
-// Buscar a data de entrada
-$sql = "SELECT data_entrada
-        FROM movimentacoes
-        WHERE id = ?";
+try {
 
-$stmt = $conexao->prepare($sql);
-$stmt->bind_param("i", $id);
-$stmt->execute();
+    // Registra a saída e calcula o tempo de permanência em minutos
+    $sql = "UPDATE movimentacoes
+            SET
+                data_saida = NOW(),
+                status = 'FINALIZADO',
+                tempo_permanencia_minutos =
+                    GREATEST(0, TIMESTAMPDIFF(MINUTE, data_entrada, NOW()))
+            WHERE id = ?
+            AND data_saida IS NULL
+            AND UPPER(status) = 'ESTACIONADO'";
 
-$resultado = $stmt->get_result();
-$movimentacao = $resultado->fetch_assoc();
+    $stmt = $conexao->prepare($sql);
+    $stmt->bind_param("i", $id);
+    $stmt->execute();
 
-if (!$movimentacao) {
-    die("Movimentação não encontrada.");
+    if ($stmt->affected_rows === 1) {
+
+        $stmt->close();
+
+        header("Location: ../index.php?page=resultado&resultado=sucesso");
+        exit;
+
+    }
+
+    $stmt->close();
+
+    header("Location: ../index.php?page=resultado&resultado=nao_encontrado");
+    exit;
+
+} catch (mysqli_sql_exception $e) {
+
+    error_log($e->getMessage());
+
+    header("Location: ../index.php?page=resultado&resultado=erro");
+    exit;
 }
-
-// Calcular tempo de permanência em minutos
-$entrada = new DateTime($movimentacao['data_entrada']);
-$saida = new DateTime();
-
-$intervalo = $entrada->diff($saida);
-
-$tempoMinutos =
-    ($intervalo->days * 24 * 60) +
-    ($intervalo->h * 60) +
-    $intervalo->i;
-
-
-// Atualizar a movimentação no banco
-$sql = "UPDATE movimentacoes
-        SET
-            data_saida = NOW(),
-            status = 'FINALIZADO',
-            tempo_permanencia_minutos = ?
-        WHERE id = ?
-        AND data_saida IS NULL";
-
-// Preparar consulta
-$stmt = $conexao->prepare($sql);
-
-// Informar o ID
-$stmt->bind_param(
-    "ii",
-    $tempoMinutos,
-    $id
-);
-// Executar atualização
-$stmt->execute();
-
-// Verificar se a saída foi registrada
-if ($stmt->affected_rows == 1) {
-
-    echo "<h1>Saída registrada com sucesso!</h1>";
-
-    echo "<p>O veículo foi liberado do estacionamento.</p>";
-
-} else {
-
-    echo "<h1>Não foi possível registrar a saída.</h1>";
-
-    echo "<p>Verifique se o veículo ainda está estacionado.</p>";
-
-}
-
-echo '<a href="../index.php">Voltar ao início</a>';
-
-?>

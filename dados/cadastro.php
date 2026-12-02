@@ -3,7 +3,7 @@
 
 header("Content-Type: application/json; charset=UTF-8");
 
-require_once __DIR__ . "/../conexao.php";
+require_once "conexao.php";
 
 $metodo = $_SERVER["REQUEST_METHOD"];
 

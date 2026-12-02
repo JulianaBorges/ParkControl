@@ -1,101 +1,101 @@
 
 <?php
 
-// Conectar ao banco de dados
 require_once __DIR__ . "/../conexao.php";
 
-// Receber a placa digitada
 $placa = strtoupper(trim($_GET["placa"] ?? ""));
+$placa = str_replace([" ", "-"], "", $placa);
 
-// Inicializar variável
 $veiculo = null;
 
-// Verificar se a placa foi informada
-if ($placa === "") {
-    die("Informe uma placa.");
+if ($placa !== "") {
+
+    try {
+
+        $sql = "SELECT
+                    m.id,
+                    v.placa,
+                    v.modelo,
+                    v.cor,
+                    m.data_entrada
+                FROM movimentacoes m
+                INNER JOIN veiculos v
+                    ON m.veiculo_id = v.id
+                WHERE REPLACE(REPLACE(UPPER(v.placa), ' ', ''), '-', '') = ?
+                    AND UPPER(m.status) = 'ESTACIONADO'
+                    AND m.data_saida IS NULL
+                ORDER BY m.id DESC
+                LIMIT 1";
+
+        $stmt = $conexao->prepare($sql);
+        $stmt->bind_param("s", $placa);
+        $stmt->execute();
+
+        $resultado = $stmt->get_result();
+        $veiculo = $resultado->fetch_assoc();
+
+        $stmt->close();
+
+    } catch (mysqli_sql_exception $e) {
+
+        error_log($e->getMessage());
+        $erroBusca = "Erro ao consultar o veículo. Tente novamente.";
+
+    }
 }
-
-// Procurar veículo estacionado no banco
-$sql = "SELECT
-            m.id,
-            v.placa,
-            v.modelo,
-            v.cor,
-            m.data_entrada
-        FROM movimentacoes m
-        INNER JOIN veiculos v
-            ON m.veiculo_id = v.id
-        WHERE v.placa = ?
-            AND m.status = 'estacionado'
-            AND m.data_saida IS NULL
-        ORDER BY m.id DESC
-        LIMIT 1";
-
-// Preparar consulta
-$stmt = $conexao->prepare($sql);
-
-// Enviar a placa para a consulta
-$stmt->bind_param("s", $placa);
-
-// Executar pesquisa
-$stmt->execute();
-
-// Receber resultado
-$resultado = $stmt->get_result();
-
-// Guardar os dados do veículo
-$veiculo = $resultado->fetch_assoc();
-
-// Fechar consulta
-$stmt->close();
 
 ?>
 
-<!DOCTYPE html>
-<html lang="pt-br">
+<?php if ($placa !== ""): ?>
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<section class="panel" style="margin-top: 22px;  padding: 0 21px 24px;">
 
-    <title>Resultado da Pesquisa</title>
+    <div class="panel-header">
+        <div>
+            <h2>Resultado da pesquisa</h2>
+            <p>Confira os dados do veículo antes de registrar a saída.</p>
+        </div>
+    </div>
 
-    <link rel="stylesheet" href="../assets/css/style-saida.css">
-</head>
+    <?php if (!empty($erroBusca)): ?>
 
-<body>
+        <div class="alert-error">
+            <?= htmlspecialchars($erroBusca, ENT_QUOTES, "UTF-8") ?>
+        </div>
 
-    <main class="container">
+    <?php elseif ($veiculo): ?>
 
-        <h1>ParkControl</h1>
+        <div class="alert-success">
+            Veículo encontrado! Ele está estacionado.
+        </div>
 
-        <h2>Resultado da Pesquisa</h2>
+        <div class="form-grid">
 
-        <?php if ($veiculo): ?>
+            <div class="input-group">
+                <label>Placa</label>
+                <input type="text" value="<?= htmlspecialchars($veiculo["placa"], ENT_QUOTES, "UTF-8") ?>" readonly>
+            </div>
 
-            <h3>Veículo encontrado!</h3>
+            <div class="input-group">
+                <label>Modelo</label>
+                <input type="text" value="<?= htmlspecialchars($veiculo["modelo"], ENT_QUOTES, "UTF-8") ?>" readonly>
+            </div>
 
-            <p>
-                <strong>Placa:</strong>
-                <?= htmlspecialchars($veiculo["placa"], ENT_QUOTES, "UTF-8") ?>
-            </p>
+            <div class="input-group">
+                <label>Cor</label>
+                <input type="text" value="<?= htmlspecialchars($veiculo["cor"], ENT_QUOTES, "UTF-8") ?>" readonly>
+            </div>
 
-            <p>
-                <strong>Modelo:</strong>
-                <?= htmlspecialchars($veiculo["modelo"], ENT_QUOTES, "UTF-8") ?>
-            </p>
+            <div class="input-group">
+                <label>Data e hora da entrada</label>
+                <input type="text" value="<?= htmlspecialchars(date('d/m/Y H:i', strtotime($veiculo["data_entrada"])), ENT_QUOTES, "UTF-8") ?>" readonly>
+            </div>
 
-            <p>
-                <strong>Cor:</strong>
-                <?= htmlspecialchars($veiculo["cor"], ENT_QUOTES, "UTF-8") ?>
-            </p>
+        </div>
 
-            <p>
-                <strong>Horário de entrada:</strong>
-                <?= htmlspecialchars($veiculo["data_entrada"], ENT_QUOTES, "UTF-8") ?>
-            </p>
-
-            <form action="finalizar.php" method="POST">
+        <div class="form-actions">
+                <form action="pages/finalizar.php" method="POST"
+                    onsubmit="return confirm('Confirma a saída deste veículo?');">
 
                 <input
                     type="hidden"
@@ -103,24 +103,32 @@ $stmt->close();
                     value="<?= (int) $veiculo["id"] ?>"
                 >
 
-                <button type="submit">
+                <button type="submit" class="btn-primary">
                     Confirmar saída
                 </button>
 
             </form>
 
-        <?php else: ?>
+            <a href="index.php?page=saida" class="btn-secondary">
+                Voltar
+            </a>
 
-            <p class="erro">
-                Veículo não encontrado ou não está estacionado.
-            </p>
+        </div>
 
-        <?php endif; ?>
+    <?php else: ?>
 
-        <a href="../pages/saida.php">Voltar</a>
+        <div class="alert-error">
+            Veículo não encontrado ou não está estacionado.
+        </div>
 
-    </main>
+        <div class="form-actions">
+            <a href="index.php?page=saida" class="btn-secondary">
+                Voltar
+            </a>
+        </div>
 
-</body>
+    <?php endif; ?>
 
-</html>
+</section>
+
+<?php endif; ?>
